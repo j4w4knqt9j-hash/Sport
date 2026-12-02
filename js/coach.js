@@ -484,6 +484,7 @@ ${situation}
 
 Règles :
 - Prévois exactement le nombre total de séances indiqué dans la situation (je l'ai choisi). Répartis-les entre les sports actifs indiqués dans la situation, selon mon objectif, mes points faibles et mes habitudes. Ne programme aucune séance d'un sport désactivé.
+- Ne place aucune séance sur les jours exclus indiqués dans la situation (deux séances le même jour sont possibles si les jours disponibles manquent ; une séance imposée reste à son jour).
 - Les séances imposées de la situation sont obligatoires : garde-les exactement au jour et dans le sport indiqués (avec la durée indiquée si elle est précisée), et choisis leur contenu. Elles comptent dans le nombre total ; organise les autres séances autour d'elles.
 ${rules}
 - Tiens compte de mes autres activités (renforcement, HIIT, marche…) dans la fatigue et la charge de la semaine, mais ne les programme pas et ne les compte pas dans le nombre de séances.

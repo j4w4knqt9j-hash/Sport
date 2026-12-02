@@ -521,3 +521,12 @@ body.no-scroll { overflow: hidden; }
 table.splits tr.effort td { font-weight: 700; }
 table.splits tr.recup td { color: var(--muted); }
 .stale-note { font-size: 13px; color: var(--warn); margin: 0 0 8px; }
+
+/* ---------- Jours disponibles ---------- */
+.day-toggles { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; overflow: visible; }
+.day-toggles button { padding: 6px 0; font-size: 12px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; line-height: 1.2; min-width: 0; }
+.day-toggles button b { font-size: 15px; }
+.day-toggles button.active { background: var(--good); color: #fff; border-color: var(--good); }
+.day-toggles button.off { text-decoration: line-through; color: var(--muted); }
+.day-toggles button:disabled { opacity: 0.4; }
+.day-hint { margin: -4px 0 8px; }

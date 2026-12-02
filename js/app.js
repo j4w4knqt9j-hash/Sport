@@ -811,6 +811,15 @@ function savePins(key, pins) {
   localStorage.setItem('trisuivi.pins.' + key, JSON.stringify(pins));
 }
 
+// Jours sans séance pour une semaine : indices 0 (lundi) à 6 (dimanche)
+function getOffDays(key) {
+  try { return JSON.parse(localStorage.getItem('trisuivi.offdays.' + key)) || []; } catch { return []; }
+}
+
+function saveOffDays(key, days) {
+  localStorage.setItem('trisuivi.offdays.' + key, JSON.stringify([...days].sort()));
+}
+
 // Nombre de séances choisi pour la semaine `w` : réglé à la main, sinon celui du programme, sinon l'habitude
 function planCount(acts, w) {
   const key = isoDay(currentMonday(w));
@@ -839,6 +848,10 @@ function planSituation(acts, adapting, w, count) {
   const active = planSports();
   const off = SPORT_KEYS.filter(k => !active.includes(k));
   lines.push(`Sports actifs à programmer : ${active.map(k => SPORTS[k].label.toLowerCase()).join(', ')}${off.length ? ` (désactivé${off.length > 1 ? 's' : ''} : ${off.map(k => SPORTS[k].label.toLowerCase()).join(', ')})` : ''}.`);
+  const offDays = getOffDays(isoDay(monday));
+  if (offDays.length) {
+    lines.push(`Jours exclus (aucune séance ces jours-là) : ${offDays.map(d => Coach.DAYS[d]).join(', ')}.`);
+  }
   const pins = getPins(isoDay(monday));
   if (pins.length) {
     lines.push('Séances imposées (obligatoires) :', ...pins.map(p => `- ${Coach.DAYS[p.day]} · ${SPORTS[p.sport].label}${p.minutes ? ` · ${p.minutes} min` : ' · durée libre'}`));
@@ -995,6 +1008,7 @@ function planOptions(w) {
   const key = isoDay(currentMonday(w));
   const active = planSports();
   const pins = getPins(key);
+  const off = getOffDays(key);
   const dis = state.busy ? 'disabled' : '';
   const t = w === 0 ? todayIndex() : 0;
   const dayOpts = Coach.DAYS.map((d, i) => i < t ? '' : `<option value="${i}">${d.charAt(0).toUpperCase() + d.slice(1)} ${addDays(currentMonday(w), i).getUTCDate()}</option>`).join('');
@@ -1003,6 +1017,15 @@ function planOptions(w) {
     <div class="chips sport-toggles">
       ${SPORT_KEYS.map(k => `<button data-sheet="toggle-sport" data-sport="${k}" class="${active.includes(k) ? 'active' : ''}" ${dis}>${active.includes(k) ? '✓ ' : ''}${SPORTS[k].icon} ${SPORTS[k].label}</button>`).join('')}
     </div>
+    <div class="opt-label">Jours disponibles</div>
+    <div class="chips day-toggles">
+      ${Coach.DAYS.map((d, i) => {
+        const past = i < t;
+        const isOff = off.includes(i);
+        return `<button data-sheet="toggle-day" data-day="${i}" class="${isOff ? 'off' : 'active'}" ${dis || past ? 'disabled' : ''} title="${d}"><span>${DAY_SHORT[i].replace('.', '')}</span><b>${addDays(currentMonday(w), i).getUTCDate()}</b></button>`;
+      }).join('')}
+    </div>
+    ${off.length ? `<p class="muted day-hint">Pas de séance ${off.map(d => `le ${Coach.DAYS[d]}`).join(', ')}.</p>` : ''}
     <div class="opt-label">Séances imposées</div>
     ${pins.length ? `<div class="pins">${pins.map((p, i) => `
       <div class="pin">${iconBox(p.sport)}<span><b>${Coach.DAYS[p.day].charAt(0).toUpperCase() + Coach.DAYS[p.day].slice(1)}</b> · ${SPORTS[p.sport].label}${p.minutes ? ` · ${fmtDuration(p.minutes * 60)}` : ''}</span>
@@ -1314,6 +1337,9 @@ async function runPlan(adapting) {
   try {
     const key = isoDay(currentMonday(w));
     const plan = await Coach.generatePlan(key, planSituation(acts, adapting, w, count), coachContext(acts), { adapting, next: w === 1, count });
+    // aucune séance prévue sur un jour exclu, sauf une séance imposée
+    const off = getOffDays(key);
+    plan.sessions = plan.sessions.filter(x => !off.includes(x.day) || getPins(key).some(p => p.day === x.day && p.sport === x.sport));
     // si l'IA a oublié une séance imposée, on l'ajoute quand même
     const missing = getPins(key).filter(p => !plan.sessions.some(x => x.day === p.day && x.sport === p.sport));
     if (missing.length) {
@@ -1361,6 +1387,15 @@ document.addEventListener('click', e => {
     openNext(b.dataset.sport, Math.max(0, Number(b.dataset.day) - todayIndex()), 'plan');
   }
   else if (action === 'back-plan') { state.sheet = { type: 'plan', week: state.planWeek || 0 }; renderSheet(); }
+  else if (action === 'toggle-day') {
+    const key = isoDay(currentMonday(sh.week || 0));
+    const d = Number(b.dataset.day);
+    const off = new Set(getOffDays(key));
+    off.has(d) ? off.delete(d) : off.add(d);
+    if (off.size >= 7) return toast('Garde au moins un jour disponible');
+    saveOffDays(key, off);
+    renderSheet();
+  }
   else if (action === 'toggle-sport') {
     const cur = planSports();
     const k = b.dataset.sport;
@@ -1502,6 +1537,8 @@ function chatLive(acts) {
     } else {
       lines.push('', `Pas de programme ${label} pour l'instant.`);
     }
+    const off = getOffDays(key);
+    if (off.length) lines.push(`Jours exclus ${label} : ${off.map(d => Coach.DAYS[d]).join(', ')}.`);
     if (pins.length) lines.push(`Séances imposées ${label} : ${pins.map(p => `${Coach.DAYS[p.day]} ${SPORTS[p.sport].label.toLowerCase()}${p.minutes ? ` (${p.minutes} min)` : ''}`).join(', ')}.`);
   }
   lines.push('', `Sports cochés pour la programmation : ${planSports().map(k => SPORTS[k].label.toLowerCase()).join(', ')}.`);
