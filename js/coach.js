@@ -484,7 +484,12 @@ ${situation}
 
 Règles :
 - Prévois exactement le nombre total de séances indiqué dans la situation (je l'ai choisi). Répartis-les entre les sports actifs indiqués dans la situation, selon mon objectif, mes points faibles et mes habitudes. Ne programme aucune séance d'un sport désactivé.
-- Ne place aucune séance sur les jours exclus indiqués dans la situation (deux séances le même jour sont possibles si les jours disponibles manquent ; une séance imposée reste à son jour).
+- Construis la semaine à partir des jours disponibles indiqués dans la situation, et seulement sur ces jours (une séance imposée reste à son jour). Avant de répartir, réfléchis à leur enchaînement :
+  - un jour exclu est un jour de repos : place de préférence une séance clé intense juste après un jour exclu, et pas la veille d'une séance clé d'un autre sport ;
+  - sur des jours disponibles consécutifs, alterne les sports et les intensités (dur / facile), et évite deux séances intenses d'affilée ;
+  - mets la séance la plus longue sur le jour disponible le plus adapté (souvent le week-end s'il est libre) ;
+  - s'il y a moins de jours disponibles que de séances, regroupe deux séances le même jour en choisissant des combinaisons qui ont du sens (enchaînement vélo puis course, natation technique + course facile…), plutôt que d'enlever des séances ;
+  - dans le résumé, dis en une phrase comment tu as organisé la semaine autour des jours disponibles.
 - Les séances imposées de la situation sont obligatoires : garde-les exactement au jour et dans le sport indiqués (avec la durée indiquée si elle est précisée), et choisis leur contenu. Elles comptent dans le nombre total ; organise les autres séances autour d'elles.
 ${rules}
 - Tiens compte de mes autres activités (renforcement, HIIT, marche…) dans la fatigue et la charge de la semaine, mais ne les programme pas et ne les compte pas dans le nombre de séances.

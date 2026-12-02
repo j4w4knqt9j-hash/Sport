@@ -848,9 +848,13 @@ function planSituation(acts, adapting, w, count) {
   const active = planSports();
   const off = SPORT_KEYS.filter(k => !active.includes(k));
   lines.push(`Sports actifs à programmer : ${active.map(k => SPORTS[k].label.toLowerCase()).join(', ')}${off.length ? ` (désactivé${off.length > 1 ? 's' : ''} : ${off.map(k => SPORTS[k].label.toLowerCase()).join(', ')})` : ''}.`);
+  // jours où une séance peut encore être placée : ni exclus, ni passés
   const offDays = getOffDays(isoDay(monday));
+  const firstDay = w === 0 ? t : 0;
+  const freeDays = Coach.DAYS.map((d, i) => i).filter(i => i >= firstDay && !offDays.includes(i));
+  lines.push(`Jours disponibles pour placer les séances${w === 0 ? ' restantes' : ''} : ${freeDays.map(d => Coach.DAYS[d]).join(', ') || 'aucun'} (${freeDays.length} jour${freeDays.length > 1 ? 's' : ''} pour ${count} séance${count > 1 ? 's' : ''}).`);
   if (offDays.length) {
-    lines.push(`Jours exclus (aucune séance ces jours-là) : ${offDays.map(d => Coach.DAYS[d]).join(', ')}.`);
+    lines.push(`Jours exclus par l'athlète (aucune séance ces jours-là) : ${offDays.map(d => Coach.DAYS[d]).join(', ')}.`);
   }
   const pins = getPins(isoDay(monday));
   if (pins.length) {
@@ -891,6 +895,11 @@ function nextSituation(acts, sport, opts) {
     `Jour prévu pour la séance : ${Coach.DAYS[targetDay]} ${fmtDayMonth(target)} (${opts.offset === 0 ? 'aujourd\'hui' : opts.offset === 1 ? 'demain' : `dans ${opts.offset} jours`}${t + opts.offset > 6 ? ', semaine prochaine' : ''}).`,
     `Temps disponible : ${opts.time == null ? 'non précisé (propose une durée adaptée)' : `${fmtDuration(opts.time * 60)} maximum`}.`,
     ...(sport === 'swim' ? [`Piscine : bassin de ${Coach.getPool()} m.`] : []),
+    ...(() => {
+      const off = getOffDays(isoDay(currentMonday(targetWeek)));
+      if (!off.length) return [];
+      return [`Jours exclus par l'athlète cette semaine-là : ${off.map(d => Coach.DAYS[d]).join(', ')}${off.includes(targetDay) ? ' (le jour choisi en fait partie : l\'athlète a quand même choisi ce jour, propose la séance)' : ''}. Tiens-en compte pour la récupération : un jour exclu est un jour sans entraînement.`];
+    })(),
     `Cette semaine en ${label.toLowerCase()} : ${cur[sport].count} séance(s), ${fmtDistance(cur[sport].distance, sport)}, ${fmtDuration(cur[sport].time)} (semaine dernière : ${prev[sport].count} séance(s), ${fmtDuration(prev[sport].time)}).`,
     `Cette semaine tous sports : ${fmtDuration(cur.all.time)} (semaine dernière : ${fmtDuration(prev.all.time)}).`,
   ];
