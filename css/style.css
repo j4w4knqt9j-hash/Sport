@@ -530,3 +530,7 @@ table.splits tr.recup td { color: var(--muted); }
 .day-toggles button.off { text-decoration: line-through; color: var(--muted); }
 .day-toggles button:disabled { opacity: 0.4; }
 .day-hint { margin: -4px 0 8px; }
+
+/* ---------- Nombre de séances choisi par le coach ---------- */
+.count-mode { margin-bottom: 8px; }
+.count-reason { font-size: 14px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 12%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); }

@@ -821,6 +821,11 @@ function saveOffDays(key, days) {
 }
 
 // Nombre de séances choisi pour la semaine `w` : réglé à la main, sinon celui du programme, sinon l'habitude
+// Qui choisit le nombre de séances : « me » (réglage − / +) ou « ai » (le coach) ; mémorisé
+function countMode() {
+  return loadPrefs().planCountMode === 'ai' ? 'ai' : 'me';
+}
+
 function planCount(acts, w) {
   const key = isoDay(currentMonday(w));
   state.planCount ??= {};
@@ -841,7 +846,9 @@ function planSituation(acts, adapting, w, count) {
   const lines = [
     `Aujourd'hui : ${Coach.DAYS[t]} (jour ${t + 1}/7 de la semaine en cours).`,
     `Semaine à programmer : ${w === 0 ? 'la semaine en cours' : 'la semaine prochaine'}, du lundi ${fmtDayMonth(monday)} au dimanche ${fmtDayMonth(addDays(monday, 6))}`,
-    `Nombre de séances à prévoir sur la semaine : ${count}, choisi par moi (ma moyenne des 3 dernières semaines : ${fmtNumber(h.avg('all'))} ; natation ${fmtNumber(h.avg('swim'))}, vélo ${fmtNumber(h.avg('ride'))}, course ${fmtNumber(h.avg('run'))}).`,
+    countMode() === 'ai'
+      ? `Nombre de séances : à toi de le choisir (ma moyenne des 3 dernières semaines : ${fmtNumber(h.avg('all'))} séances ; natation ${fmtNumber(h.avg('swim'))}, vélo ${fmtNumber(h.avg('ride'))}, course ${fmtNumber(h.avg('run'))} ; au moins ${Math.max(1, getPins(isoDay(monday)).length)}).`
+      : `Nombre de séances à prévoir sur la semaine : ${count}, choisi par moi (ma moyenne des 3 dernières semaines : ${fmtNumber(h.avg('all'))} ; natation ${fmtNumber(h.avg('swim'))}, vélo ${fmtNumber(h.avg('ride'))}, course ${fmtNumber(h.avg('run'))}).`,
     'Mes 3 dernières semaines complètes :',
     ...h.weeks.map(x => `- ${fmtWeekRange(x.monday)} : ${x.totals.all.count} séances (natation ${x.totals.swim.count}, vélo ${x.totals.ride.count}, course ${x.totals.run.count}), ${fmtDuration(x.totals.all.time)}`),
   ];
@@ -852,7 +859,7 @@ function planSituation(acts, adapting, w, count) {
   const offDays = getOffDays(isoDay(monday));
   const firstDay = w === 0 ? t : 0;
   const freeDays = Coach.DAYS.map((d, i) => i).filter(i => i >= firstDay && !offDays.includes(i));
-  lines.push(`Jours disponibles pour placer les séances${w === 0 ? ' restantes' : ''} : ${freeDays.map(d => Coach.DAYS[d]).join(', ') || 'aucun'} (${freeDays.length} jour${freeDays.length > 1 ? 's' : ''} pour ${count} séance${count > 1 ? 's' : ''}).`);
+  lines.push(`Jours disponibles pour placer les séances${w === 0 ? ' restantes' : ''} : ${freeDays.map(d => Coach.DAYS[d]).join(', ') || 'aucun'} (${freeDays.length} jour${freeDays.length > 1 ? 's' : ''}${countMode() === 'ai' ? '' : ` pour ${count} séance${count > 1 ? 's' : ''}`}).`);
   if (offDays.length) {
     lines.push(`Jours exclus par l'athlète (aucune séance ces jours-là) : ${offDays.map(d => Coach.DAYS[d]).join(', ')}.`);
   }
@@ -1063,7 +1070,17 @@ function planSheet() {
       <button data-sheet="plan-week" data-week="0" class="${w === 0 ? 'active' : ''}">Cette semaine</button>
       <button data-sheet="plan-week" data-week="1" class="${w === 1 ? 'active' : ''}">Semaine prochaine</button>
     </div>`;
+  const aiCount = countMode() === 'ai';
   const stepper = `
+    <div class="opt-label">Nombre de séances</div>
+    <div class="segmented full count-mode">
+      <button data-sheet="count-mode" data-mode="me" class="${aiCount ? '' : 'active'}" ${busy}>Je choisis</button>
+      <button data-sheet="count-mode" data-mode="ai" class="${aiCount ? 'active' : ''}" ${busy}>✨ Le coach choisit</button>
+    </div>
+    ${aiCount ? `
+    <div class="stepper-row">
+      <div><strong>Choisi par le coach</strong><small>Selon ton objectif, ta forme, ta charge récente et tes jours disponibles. Ton habitude : ${fmtNumber(h.avg('all'))} séances / semaine.</small></div>
+    </div>` : `
     <div class="stepper-row">
       <div><strong>Nombre de séances</strong><small>Moyenne de tes 3 dernières semaines : ${fmtNumber(h.avg('all'))}</small></div>
       <div class="stepper">
@@ -1071,13 +1088,13 @@ function planSheet() {
         <b>${count}</b>
         <button data-sheet="count" data-delta="1" ${count >= 14 || state.busy ? 'disabled' : ''} aria-label="Plus">+</button>
       </div>
-    </div>`;
+    </div>`}`;
   let body;
   if (!Coach.getApiKey()) body = NO_KEY;
   else if (state.busy?.kind === 'plan' && state.busy.week === w) body = typing('Le coach prépare ton programme…');
   else if (!plan) {
     body = `${options}${stepper}
-      <p>Le coach répartit <b>${count} séance${count > 1 ? 's' : ''}</b> entre ${listFr(planSports().map(k => SPORTS[k].label.toLowerCase()))}${getPins(isoDay(monday)).length ? ', en gardant tes séances imposées' : ''}, avec le thème de chaque séance.</p>
+      <p>Le coach ${aiCount ? 'choisit le nombre de séances et les répartit' : `répartit <b>${count} séance${count > 1 ? 's' : ''}</b>`} entre ${listFr(planSports().map(k => SPORTS[k].label.toLowerCase()))}${getPins(isoDay(monday)).length ? ', en gardant tes séances imposées' : ''}, avec le thème de chaque séance.</p>
       <p class="muted">${w === 0 ? 'Les séances déjà faites cette semaine sont prises en compte.' : 'Il tient compte de ta semaine en cours et de son programme pour enchaîner.'}</p>
       <button class="btn primary" data-sheet="gen-plan" ${busy}>✨ Générer le programme</button>`;
   } else {
@@ -1111,9 +1128,11 @@ function planSheet() {
         ${rows || '<div class="plan-rest">Repos</div>'}
       </div>`;
     }).join('');
-    const changed = count !== (plan.count ?? st.sessions.length);
+    const changed = aiCount ? plan.countBy !== 'ai' : count !== (plan.count ?? st.sessions.length);
+    const countLabel = aiCount ? '' : ` avec ${count} séance${count > 1 ? 's' : ''}`;
     body = `
       <p class="plan-resume">${esc(plan.resume)}</p>
+      ${plan.countBy === 'ai' && plan.countReason ? `<p class="count-reason">✨ <b>${plan.count} séance${plan.count > 1 ? 's' : ''}, choisies par le coach :</b> ${esc(plan.countReason)}</p>` : ''}
       <div class="plan-progress">${w === 0
         ? `<b>${st.done}/${st.sessions.length}</b> séances faites${st.missed ? ` · <span class="missed-txt">${st.missed} manquée${st.missed > 1 ? 's' : ''}</span>` : ''}`
         : `<b>${st.sessions.length}</b> séances prévues`}</div>
@@ -1122,8 +1141,8 @@ function planSheet() {
       ${weekWatchBlock(st)}
       ${options}
       ${stepper}
-      ${w === 0 ? `<button class="btn ${changed ? 'ghost' : 'primary'}" data-sheet="adapt-plan" ${busy}>Adapter à ma semaine réelle${changed ? ` (${count} séances)` : ''}</button>` : ''}
-      <button class="btn ${changed ? 'primary' : 'ghost'}" data-sheet="gen-plan" ${busy}>Refaire le programme avec ${count} séance${count > 1 ? 's' : ''}</button>
+      ${w === 0 ? `<button class="btn ${changed ? 'ghost' : 'primary'}" data-sheet="adapt-plan" ${busy}>Adapter à ma semaine réelle${changed && !aiCount ? ` (${count} séances)` : ''}</button>` : ''}
+      <button class="btn ${changed ? 'primary' : 'ghost'}" data-sheet="gen-plan" ${busy}>Refaire le programme${countLabel}</button>
       <div class="ai-foot"><span class="muted">${esc(Coach.modelLabel(plan.model))} · ${new Date(plan.at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}</span></div>`;
   }
   return sheetFrame(icon, 'Programme', title, weekTabs + body);
@@ -1345,7 +1364,8 @@ async function runPlan(adapting) {
   renderSheet();
   try {
     const key = isoDay(currentMonday(w));
-    const plan = await Coach.generatePlan(key, planSituation(acts, adapting, w, count), coachContext(acts), { adapting, next: w === 1, count });
+    const aiCount = countMode() === 'ai';
+    const plan = await Coach.generatePlan(key, planSituation(acts, adapting, w, count), coachContext(acts), { adapting, next: w === 1, count, aiCount });
     // aucune séance prévue sur un jour exclu, sauf une séance imposée
     const off = getOffDays(key);
     plan.sessions = plan.sessions.filter(x => !off.includes(x.day) || getPins(key).some(p => p.day === x.day && p.sport === x.sport));
@@ -1362,6 +1382,7 @@ async function runPlan(adapting) {
         if (p.minutes) x.minutes = p.minutes;
       }
     });
+    if (aiCount) plan.count = plan.sessions.length;
     Coach.savePlan(key, plan);
     delete state.planCount[key];
     // les suggestions de séance s'aligneront sur le nouveau programme
@@ -1431,6 +1452,10 @@ document.addEventListener('click', e => {
     renderSheet();
   }
   else if (action === 'plan-week') { state.sheet = { type: 'plan', week: Number(b.dataset.week) }; renderSheet(); }
+  else if (action === 'count-mode') {
+    savePrefs({ planCountMode: b.dataset.mode });
+    renderSheet();
+  }
   else if (action === 'count') {
     const acts = activities();
     const w = sh.week || 0;

@@ -441,9 +441,10 @@ const SPORT_FROM_FR = { natation: 'swim', velo: 'ride', course: 'run' };
 const PLAN_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['resume', 'seances'],
+  required: ['resume', 'nombre_justification', 'seances'],
   properties: {
     resume: { type: 'string', description: 'Deux ou trois phrases : logique de la semaine.' },
+    nombre_justification: { type: 'string', description: 'Si je t\'ai laissé choisir le nombre de séances : une ou deux phrases qui expliquent ce nombre (objectif, forme, jours disponibles). Sinon, chaîne vide.' },
     seances: {
       type: 'array',
       items: {
@@ -470,7 +471,7 @@ export function savePlan(mondayKey, plan) {
   try { localStorage.setItem(PLAN_KEY + mondayKey, JSON.stringify(plan)); } catch { /* stockage plein */ }
 }
 
-function planPrompt(situation, { adapting, next }) {
+function planPrompt(situation, { adapting, next, aiCount }) {
   const rules = next
     ? `- Le programme couvre toute la semaine prochaine, du lundi au dimanche.
 - Enchaîne de façon cohérente avec ma semaine en cours (ce que j'ai fait et ce qui reste prévu) : pas de séance intense le lundi si le week-end est chargé, par exemple.`
@@ -483,7 +484,14 @@ function planPrompt(situation, { adapting, next }) {
 ${situation}
 
 Règles :
-- Prévois exactement le nombre total de séances indiqué dans la situation (je l'ai choisi). Répartis-les entre les sports actifs indiqués dans la situation, selon mon objectif, mes points faibles et mes habitudes. Ne programme aucune séance d'un sport désactivé.
+${aiCount
+  ? `- Le nombre de séances, c'est à toi de le choisir (voir la situation). Décide-le d'abord, en tenant compte :
+  - de mon objectif et de son échéance (préparation, affûtage avant une course, période de reprise…) ;
+  - de ma forme : charge des dernières semaines comparée à mon habitude, effort relatif, régularité, et la mémoire du coach (douleur, fatigue, maladie, voyage) ;
+  - d'une progression raisonnable : au plus une séance de plus que mon habitude d'une semaine à l'autre, et une semaine allégée si les trois dernières ont été chargées ;
+  - des jours disponibles et des séances imposées (qui comptent dans le total).
+  Explique ce choix dans « nombre_justification ». Puis répartis ces séances`
+  : `- Prévois exactement le nombre total de séances indiqué dans la situation (je l'ai choisi). Laisse « nombre_justification » vide. Répartis-les`} entre les sports actifs indiqués dans la situation, selon mon objectif, mes points faibles et mes habitudes. Ne programme aucune séance d'un sport désactivé.
 - Construis la semaine à partir des jours disponibles indiqués dans la situation, et seulement sur ces jours (une séance imposée reste à son jour). Avant de répartir, réfléchis à leur enchaînement :
   - un jour exclu est un jour de repos : place de préférence une séance clé intense juste après un jour exclu, et pas la veille d'une séance clé d'un autre sport ;
   - sur des jours disponibles consécutifs, alterne les sports et les intensités (dur / facile), et évite deux séances intenses d'affilée ;
@@ -498,12 +506,12 @@ ${rules}
 ${adapting ? '- Je n\'ai pas suivi le programme précédent à la lettre (voir le suivi) : réorganise les jours restants en conséquence, sans essayer de rattraper toutes les séances manquées.' : ''}`;
 }
 
-export async function generatePlan(mondayKey, situation, context, { adapting, next, count }) {
+export async function generatePlan(mondayKey, situation, context, { adapting, next, count, aiCount }) {
   const model = getModel();
   const final = await streamClaude({
     model,
     system: systemFor(context),
-    messages: [{ role: 'user', content: planPrompt(situation, { adapting, next }) }],
+    messages: [{ role: 'user', content: planPrompt(situation, { adapting, next, aiCount }) }],
     format: { type: 'json_schema', schema: PLAN_SCHEMA },
   }, () => {});
   let data;
@@ -514,7 +522,9 @@ export async function generatePlan(mondayKey, situation, context, { adapting, ne
       .filter(x => SPORT_FROM_FR[x.sport])
       .map(x => ({ day: DAYS.indexOf(x.jour), sport: SPORT_FROM_FR[x.sport], title: x.titre, content: x.contenu, minutes: x.duree_min }))
       .sort((a, b) => a.day - b.day),
-    count,
+    count: aiCount ? data.seances.length : count,
+    countBy: aiCount ? 'ai' : 'me',
+    countReason: aiCount ? data.nombre_justification : '',
     model,
     at: Date.now(),
   };
